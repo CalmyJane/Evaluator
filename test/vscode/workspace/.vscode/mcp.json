@@ -1,0 +1,4 @@
+{
+  // Never started by the test: it only checks that the server is listed.
+  "servers": { "docs-server": { "type": "stdio", "command": "node", "args": ["server.js"] } }
+}

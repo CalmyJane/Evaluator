@@ -1,0 +1,50 @@
+{
+  "name": "evaluator",
+  "displayName": "Evaluator: compare MCP servers, skills and models",
+  "description": "Run the same prompts with and without an MCP server or skill (or across models) through your GitHub Copilot login, then get a blind-judged, plain-language comparison.",
+  "version": "0.1.0",
+  "publisher": "calmyjane",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CalmyJane/Evaluator"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": [
+    "AI",
+    "Testing"
+  ],
+  "activationEvents": [],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "evaluator.open",
+        "title": "Open Evaluator",
+        "category": "Evaluator"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --main-fields=module,main --outfile=dist/extension.js --sourcemap",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "package": "npm run build && vsce package --no-dependencies --skip-license",
+    "vscode:prepublish": "npm run build",
+    "test:vscode": "npm run build && node test/vscode/run.cjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "~1.102.0",
+    "@vscode/test-electron": "^2.5.0",
+    "@vscode/vsce": "^3.0.0",
+    "esbuild": "^0.25.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "jsonc-parser": "^3.3.1",
+    "yaml": "^2.6.0"
+  }
+}
