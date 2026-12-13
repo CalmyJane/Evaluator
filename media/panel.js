@@ -2,7 +2,7 @@
 (function () {
   const vscode = acquireVsCodeApi();
   const app = document.getElementById('app');
-  const DEFAULTS = { prompts: [''], modelIds: [], judgeModelId: '', states: {}, trials: 2, includeCombined: false, maxTurns: 12, concurrency: 2 };
+  const DEFAULTS = { prompts: [''], modelIds: [], judgeModelId: '', judgeChosen: false, states: {}, trials: 2, includeCombined: false, maxTurns: 12, concurrency: 2 };
   const CRITERIA = ['relevance', 'completeness', 'specificity', 'accuracy', 'clarity'];
   const VERDICT = { better: 'Better', worse: 'Worse', mixed: 'Mixed', no_clear_difference: 'No clear difference' };
 
@@ -61,6 +61,17 @@
     if (c.prompts === 0) out.push('Add at least one prompt.');
     return out;
   }
+
+  // Rough ranking by name, used only to pick a sensible default judge: prefer the strongest tier, avoid the small ones.
+  function strength(m) {
+    const n = `${m.name} ${m.family} ${m.id}`.toLowerCase();
+    if (/haiku|mini|nano|flash|lite|small/.test(n)) return 0;
+    if (/opus|mythos|fable/.test(n)) return 3;
+    if (/sonnet|gpt-?5|\bo3\b|gemini.*pro/.test(n)) return 2;
+    return 1;
+  }
+  const strongest = (models) => models.reduce((best, m) => (!best || strength(m) > strength(best) ? m : best), null);
+  const modelName = (id) => (catalog.models.find((m) => m.id === id) || {}).name || '?';
 
   // ---------- setup view ----------
   function segmented(id, name) {
@@ -131,6 +142,7 @@
       issues.length
         ? h('ul', { class: 'problems' }, issues.map((p) => h('li', null, p)))
         : h('div', { class: 'muted' },
+            h('div', null, 'Testing ', h('b', null, cfg.modelIds.map(modelName).join(', ')), ', judged by ', h('b', null, modelName(cfg.judgeModelId)), '.'),
             `${plural(c.runs, 'conversation')}, ${plural(c.judgments, 'blind judgment')} and ${plural(c.comparisons, 'summary', 'summaries')}. Every model request counts against your Copilot allowance.`),
       h('button', { class: 'primary', disabled: issues.length > 0, onclick: start }, 'Run comparison'));
   }
@@ -195,11 +207,12 @@
               'aria-label': 'Judge model',
               onchange: (e) => {
                 cfg.judgeModelId = e.target.value;
+                cfg.judgeChosen = true;
                 persist();
                 updateFooter();
               },
             }, catalog.models.map((m) => h('option', { value: m.id, selected: m.id === cfg.judgeModelId }, m.name))),
-            h('p', { class: 'muted small' }, 'Reads pairs of answers without knowing which setup wrote which. A strong model from a different family than the ones under test is the fairest choice.')))),
+            h('p', { class: 'muted small' }, 'Reads pairs of answers without knowing which setup wrote which. Use the strongest model you have: a small model misses subtle errors. When comparing models with each other, pick a judge from a different family.')))),
 
       h('section', null,
         h('h2', null, 'Prompts'),
@@ -403,7 +416,8 @@
       const ids = catalog.models.map((m) => m.id);
       cfg.modelIds = cfg.modelIds.filter((id) => ids.includes(id));
       if (cfg.modelIds.length === 0 && ids.length) cfg.modelIds = [ids[0]];
-      if (!ids.includes(cfg.judgeModelId)) cfg.judgeModelId = ids[0] || '';
+      // Until the user picks a judge themselves, default to the strongest model on offer.
+      if (!cfg.judgeChosen || !ids.includes(cfg.judgeModelId)) cfg.judgeModelId = (strongest(catalog.models) || {}).id || '';
       persist();
       if (view === 'loading') view = 'setup';
       if (view === 'setup') render();
