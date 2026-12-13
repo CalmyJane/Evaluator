@@ -85,7 +85,7 @@
 
   function groupRow(g) {
     if (g.kind === 'tools') {
-      return h('div', { class: 'row compact' },
+      return h('div', { class: 'row compact' + (stateOf(g.id) === 'off' ? ' is-off' : '') },
         h('div', { class: 'row-main' }, h('code', null, g.label), g.detail ? h('span', { class: 'muted' }, ' — ' + g.detail) : null),
         segmented(g.id, g.label));
     }
@@ -93,7 +93,7 @@
       ? details('tools:' + g.id, plural(g.tools.length, 'tool'),
           h('ul', { class: 'tools' }, g.tools.map((t) => h('li', null, h('code', null, t.name), t.description ? ' — ' + t.description : ''))))
       : null;
-    return h('div', { class: 'row' },
+    return h('div', { class: 'row' + (stateOf(g.id) === 'off' ? ' is-off' : '') },
       h('div', { class: 'row-main' },
         h('div', { class: 'row-title' }, g.label),
         g.detail ? h('div', { class: 'muted' }, g.detail) : null,
@@ -102,7 +102,7 @@
   }
 
   function skillRow(s) {
-    return h('div', { class: 'row' },
+    return h('div', { class: 'row' + (stateOf(s.id) === 'off' ? ' is-off' : '') },
       h('div', { class: 'row-main' },
         h('div', { class: 'row-title' }, s.name),
         h('div', { class: 'muted' }, s.description || '(no description)'),

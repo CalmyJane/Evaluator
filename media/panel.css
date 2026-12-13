@@ -101,12 +101,32 @@ details > summary { cursor: pointer; color: var(--vscode-textLink-foreground); }
 details.other-tools { margin: 12px 0 8px; }
 
 .segmented { display: flex; flex-shrink: 0; }
-.seg { border-radius: 0; margin-left: -1px; background: transparent; color: var(--vscode-foreground); border: 1px solid var(--vscode-widget-border, var(--vscode-contrastBorder, #8885)); }
+.seg {
+  position: relative;
+  border-radius: 0;
+  margin-left: -1px;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  border: 1px solid var(--vscode-widget-border, var(--vscode-contrastBorder, #8885));
+}
 .seg:first-child { border-radius: 3px 0 0 3px; margin-left: 0; }
 .seg:last-child { border-radius: 0 3px 3px 0; }
-.seg:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); }
-.seg.active { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); font-weight: 600; }
-.seg.active.test { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+.seg:hover:not(.active) { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); }
+/* The chosen state must be unmistakable in every theme: solid fill, strong border, bold. */
+.seg.active {
+  z-index: 1;
+  font-weight: 600;
+  color: var(--vscode-foreground);
+  background: color-mix(in srgb, var(--vscode-foreground) 24%, transparent);
+  border-color: var(--vscode-foreground);
+  cursor: default;
+}
+.seg.active.test {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  border-color: var(--vscode-button-background);
+}
+.row.is-off .row-main { opacity: 0.65; }
 
 .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 @media (max-width: 600px) { .columns { grid-template-columns: 1fr; } }
