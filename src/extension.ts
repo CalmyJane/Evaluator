@@ -31,32 +31,73 @@ async function buildCatalog(context: vscode.ExtensionContext): Promise<{ catalog
   }
 
   const folders = vscode.workspace.workspaceFolders ?? [];
+  const home = os.homedir();
   const userDir = path.resolve(context.globalStorageUri.fsPath, '..', '..');
-  const copilotHome = process.env.COPILOT_HOME || path.join(os.homedir(), '.copilot');
-  const servers: ConfiguredServer[] = [];
+  const copilotHome = process.env.COPILOT_HOME || path.join(home, '.copilot');
+  const appData = process.env.APPDATA || (process.platform === 'darwin' ? path.join(home, 'Library', 'Application Support') : path.join(home, '.config'));
+
+  // Every place VS Code can pick MCP servers up from that is a plain file.
+  const configFiles: { file: string; source: string }[] = [];
   for (const f of folders) {
-    servers.push(...readServerNames(path.join(f.uri.fsPath, '.vscode', 'mcp.json'), '.vscode/mcp.json'));
-    servers.push(...readServerNames(path.join(f.uri.fsPath, '.mcp.json'), '.mcp.json'));
+    configFiles.push({ file: path.join(f.uri.fsPath, '.vscode', 'mcp.json'), source: '.vscode/mcp.json' });
+    configFiles.push({ file: path.join(f.uri.fsPath, '.mcp.json'), source: '.mcp.json' });
+    configFiles.push({ file: path.join(f.uri.fsPath, '.cursor', 'mcp.json'), source: '.cursor/mcp.json' });
   }
-  servers.push(...readServerNames(path.join(userDir, 'mcp.json'), 'user mcp.json'));
+  configFiles.push({ file: path.join(userDir, 'mcp.json'), source: 'user mcp.json' });
   try {
     for (const profile of fs.readdirSync(path.join(userDir, 'profiles'))) {
-      servers.push(...readServerNames(path.join(userDir, 'profiles', profile, 'mcp.json'), 'profile mcp.json'));
+      configFiles.push({ file: path.join(userDir, 'profiles', profile, 'mcp.json'), source: 'profile mcp.json' });
     }
   } catch {
     // No extra profiles.
   }
-  servers.push(...readServerNames(path.join(copilotHome, 'mcp-config.json'), '~/.copilot/mcp-config.json'));
+  configFiles.push({ file: path.join(copilotHome, 'mcp-config.json'), source: '~/.copilot/mcp-config.json' });
+  configFiles.push({ file: path.join(appData, 'Claude', 'claude_desktop_config.json'), source: 'Claude Desktop config' });
+  configFiles.push({ file: path.join(home, '.cursor', 'mcp.json'), source: '~/.cursor/mcp.json' });
+  configFiles.push({ file: path.join(home, '.codeium', 'windsurf', 'mcp_config.json'), source: 'Windsurf config' });
+
+  const diagnostics: string[] = [`VS Code ${vscode.version} on ${process.platform}${vscode.env.remoteName ? `, remote: ${vscode.env.remoteName}` : ''}`];
+  const servers: ConfiguredServer[] = [];
+  diagnostics.push('', 'MCP config files:');
+  for (const { file, source } of configFiles) {
+    const found = readServerNames(file, source);
+    servers.push(...found);
+    const state = fs.existsSync(file) ? (found.length ? `servers: ${found.map((x) => x.name).join(', ')}` : 'found, no servers in it') : 'not found';
+    diagnostics.push(`  ${file} — ${state}`);
+  }
+  // Older setups keep servers in settings.json under "mcp".
+  const legacy = vscode.workspace.getConfiguration('mcp').get<Record<string, unknown>>('servers');
+  if (legacy && typeof legacy === 'object' && Object.keys(legacy).length) {
+    for (const name of Object.keys(legacy)) servers.push({ name, source: 'settings.json' });
+    diagnostics.push(`  settings.json "mcp.servers" — servers: ${Object.keys(legacy).join(', ')}`);
+  }
 
   const tools = vscode.lm.tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema ?? undefined }));
   const groups = groupTools(tools, servers);
+
+  const providers = vscode.extensions.all.flatMap((e) =>
+    ((e.packageJSON?.contributes?.mcpServerDefinitionProviders ?? []) as { id?: string; label?: string }[]).map((p) => `${p.label ?? p.id} (${e.id})`),
+  );
+  const mcpTools = tools.filter((t) => t.name.toLowerCase().startsWith('mcp_')).map((t) => t.name);
+  const chat = vscode.workspace.getConfiguration('chat');
+  diagnostics.push(
+    '',
+    `Extensions that provide MCP servers: ${providers.join(', ') || 'none'}`,
+    `Settings: chat.mcp.access=${JSON.stringify(chat.get('mcp.access'))}, chat.mcp.discovery.enabled=${JSON.stringify(chat.get('mcp.discovery.enabled'))}, chat.mcp.autostart=${JSON.stringify(chat.get('mcp.autostart'))}`,
+    '',
+    `Tools visible to extensions: ${tools.length}, of which MCP tools: ${mcpTools.length}`,
+    ...mcpTools.map((n) => `  ${n}`),
+    '',
+    'Other tools:',
+    `  ${tools.filter((t) => !t.name.toLowerCase().startsWith('mcp_')).map((t) => t.name).join(', ') || 'none'}`,
+  );
 
   const locations: { dir: string; source: string }[] = [];
   for (const f of folders) {
     for (const rel of ['.github/skills', '.claude/skills', '.agents/skills']) locations.push({ dir: path.join(f.uri.fsPath, rel), source: rel });
   }
   for (const rel of ['.copilot/skills', '.claude/skills', '.agents/skills']) {
-    locations.push({ dir: path.join(os.homedir(), rel), source: `~/${rel}` });
+    locations.push({ dir: path.join(home, rel), source: `~/${rel}` });
   }
   const extra = vscode.workspace.getConfiguration('chat').get<unknown>('agentSkillsLocations');
   const extraPaths = Array.isArray(extra)
@@ -71,7 +112,7 @@ async function buildCatalog(context: vscode.ExtensionContext): Promise<{ catalog
   }
   const skills = scanSkills(locations);
 
-  return { catalog: { models: chatModels.map((m) => models.get(m.id)!.info), groups, skills, notes }, models };
+  return { catalog: { models: chatModels.map((m) => models.get(m.id)!.info), groups, skills, notes, diagnostics }, models };
 }
 
 class EvaluatorPanel {
@@ -84,7 +125,7 @@ class EvaluatorPanel {
 
   private readonly panel: vscode.WebviewPanel;
   private readonly disposables: vscode.Disposable[] = [];
-  private catalog: Catalog = { models: [], groups: [], skills: [], notes: [] };
+  private catalog: Catalog = { models: [], groups: [], skills: [], notes: [], diagnostics: [] };
   private models = new Map<string, ModelClient>();
   private running: AbortController | undefined;
 
@@ -139,6 +180,7 @@ class EvaluatorPanel {
       if (msg.type === 'ready' || msg.type === 'refresh') await this.sendCatalog();
       else if (msg.type === 'run') await this.run(msg.config);
       else if (msg.type === 'cancel') this.running?.abort();
+      else if (msg.type === 'copy') await vscode.env.clipboard.writeText(String(msg.text));
       else if (msg.type === 'openFile') await vscode.commands.executeCommand('markdown.showPreview', vscode.Uri.file(msg.path));
       else if (msg.type === 'revealFile') await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(msg.path));
     } catch (e) {
@@ -154,6 +196,7 @@ class EvaluatorPanel {
       catalog: {
         models: this.catalog.models,
         notes: this.catalog.notes,
+        diagnostics: this.catalog.diagnostics,
         groups: this.catalog.groups.map((g) => ({
           id: g.id,
           kind: g.kind,

@@ -165,7 +165,11 @@
           ? details('other', `Built-in and extension tools (${other.length}${otherActive ? `, ${otherActive} active` : ''})`,
               [h('p', { class: 'muted small' }, 'Some built-in tools only work inside Copilot Chat and return an error when called from here.'), other.map(groupRow)], 'other-tools')
           : null,
-        h('p', { class: 'muted small' }, 'Tools are really executed during a test. Leave servers that change or delete things off unless that is what you want to test.')),
+        h('p', { class: 'muted small' }, 'Tools are really executed during a test. Leave servers that change or delete things off unless that is what you want to test.'),
+        details('diag', 'Something missing? Show what Evaluator found',
+          [h('p', { class: 'muted small' }, 'A server appears here once its tools are visible to extensions: start it in VS Code (MCP: List Servers), then press Refresh.'),
+           h('button', { onclick: (e) => { vscode.postMessage({ type: 'copy', text: (catalog.diagnostics || []).join('\n') }); e.target.textContent = 'Copied'; } }, 'Copy'),
+           h('pre', null, (catalog.diagnostics || []).join('\n'))], 'other-tools')),
 
       h('section', null,
         h('h2', null, 'Models'),

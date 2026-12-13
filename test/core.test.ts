@@ -61,6 +61,7 @@ function catalog(skillDir?: string): Catalog {
     groups: groupTools([tool('mcp_docs_search'), tool('copilot_readFile')], [{ name: 'docs', source: '.vscode/mcp.json' }]),
     skills: skillDir ? scanSkills([{ dir: skillDir, source: '.github/skills' }]) : [],
     notes: [],
+    diagnostics: [],
   };
 }
 

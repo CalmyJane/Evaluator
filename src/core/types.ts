@@ -68,6 +68,8 @@ export interface Catalog {
   groups: ToolGroup[];
   skills: Skill[];
   notes: string[];
+  /** Plain-text account of where discovery looked and what it saw, for troubleshooting. */
+  diagnostics: string[];
 }
 
 // ---- What to run ----

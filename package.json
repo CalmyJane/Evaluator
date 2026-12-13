@@ -2,7 +2,7 @@
   "name": "evaluator",
   "displayName": "Evaluator: compare MCP servers, skills and models",
   "description": "Run the same prompts with and without an MCP server or skill (or across models) through your GitHub Copilot login, then get a blind-judged, plain-language comparison.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "calmyjane",
   "repository": {
     "type": "git",

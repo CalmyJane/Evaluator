@@ -15,7 +15,7 @@ npm run package
 ```
 
 ```bash
-code --install-extension evaluator-0.1.0.vsix
+code --install-extension evaluator-0.1.1.vsix
 ```
 
 Needs VS Code 1.102 or later with GitHub Copilot signed in.
